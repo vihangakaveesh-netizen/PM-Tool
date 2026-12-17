@@ -14,10 +14,15 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     cors_origins: str = "http://localhost:5173"
     cookie_secure: bool = False
+    cookie_samesite: str = "lax"
     cookie_name: str = "access_token"
     first_admin_email: str = "admin@pm-tool.local"
     first_admin_password: str = "changeme"
     first_admin_name: str = "Project Admin"
+    seed_demo_data: bool = True
+    llm_api_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = "llama-3.1-8b-instant"
 
     @property
     def cors_origin_list(self) -> list[str]:

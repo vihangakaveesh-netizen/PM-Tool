@@ -6,13 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.db import close_db, init_db
 from app.routers import auth, projects, proposals, reports, tasks, transcripts, users
-from app.seed import seed_first_admin
+from app.seed import seed_demo_workspace, seed_first_admin
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await init_db()
     await seed_first_admin()
+    await seed_demo_workspace()
     yield
     await close_db()
 

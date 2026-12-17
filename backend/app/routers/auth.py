@@ -33,7 +33,7 @@ async def login(body: LoginRequest, response: Response) -> TokenResponse:
         key=settings.cookie_name,
         value=token,
         httponly=True,
-        samesite="lax",
+        samesite=settings.cookie_samesite,
         secure=settings.cookie_secure,
         max_age=settings.jwt_expire_minutes * 60,
         path="/",

@@ -1,93 +1,39 @@
-# PM Tool
+# PM Tool — AI Standup & Release Tracker
 
-Internal transcript-to-status project manager. Status proposals come from meeting transcripts, and a person confirms each one before anything is written.
+Internal transcript-to-status project manager with **human-in-the-loop AI review**, interactive **Kanban board**, **Planned vs. Actual** analytics, and an **ITSM Change Audit Log**.
 
-> **Status: early skeleton.** Authentication and user management work. The project, task, transcript, proposal and report endpoints are placeholders that return empty lists. The AI extraction step is not wired in yet.
-
-## What works today
-
-- Login and logout with JWT, sent as an httpOnly cookie or an `Authorization: Bearer` header
-- Role-based access (admin and regular users)
-- Admin user management: list, create and update users
-- First admin user created on startup from environment variables
-- React app with a login page, a protected app shell and an admin-only Users page
-- Health check at `GET /api/health`
-
-## Planned
-
-See [`docs/ORIGINAL_SPEC.md`](docs/ORIGINAL_SPEC.md) for the full feature spec, data model and AI prompts. Highlights:
-
-- Task board and list views with status, priority and progress history
-- AI standup assistant that reads a meeting transcript, matches speakers and tasks (fuzzy matching), and proposes progress updates for human review
-- Planned vs. actual progress charts
-
-The spec describes an earlier design with Flask, FastAPI and Groq. This repo uses a single FastAPI backend with MongoDB instead. `backend/app/agents/` is reserved for the extraction agents.
-
-## Stack
-
-- Frontend: Vite, React 19, TypeScript, TanStack Query, React Router
-- Backend: FastAPI, Beanie and Motor, MongoDB
-- Auth: JWT with bcrypt password hashing
-
-## Quick start
-
-Prerequisites: Python 3.11 or later, Node.js 18 or later, and Docker (or a local MongoDB).
-
-1. Start MongoDB.
-
-   ```bash
-   docker compose up -d
-   ```
-
-2. Backend (<http://localhost:8000>, interactive docs at `/docs`).
-
-   ```bash
-   cd backend
-   python -m venv .venv
-   .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
-   pip install -r requirements.txt
-   copy .env.example .env        # macOS/Linux: cp .env.example .env
-   uvicorn app.main:app --reload --port 8000
-   ```
-
-3. Frontend (<http://localhost:5173>).
-
-   ```bash
-   cd frontend
-   cp .env.example .env          # set VITE_API_URL if the API is not on the default URL
-   npm install
-   npm run dev
-   ```
-
-Default admin from `backend/.env.example`: `admin@pm-tool.local` / `changeme`. Change `FIRST_ADMIN_PASSWORD` and `JWT_SECRET` in your `.env` before using this anywhere real.
-
-## Configuration (`backend/.env`)
-
-| Name | Default | Purpose |
-|---|---|---|
-| `APP_NAME` | `pm-tool` | FastAPI title |
-| `MONGODB_URI` | `mongodb://127.0.0.1:27017` | MongoDB connection |
-| `MONGODB_DB` | `pm_tool` | Database name |
-| `JWT_SECRET` | placeholder | Token signing secret. Use a long random value. |
-| `JWT_EXPIRE_MINUTES` | `10080` | Token lifetime (7 days) |
-| `CORS_ORIGINS` | `http://localhost:5173` | Allowed browser origins |
-| `COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
-| `FIRST_ADMIN_EMAIL` / `FIRST_ADMIN_PASSWORD` / `FIRST_ADMIN_NAME` | see `.env.example` | Admin created on first start |
-
-## API
-
-| Prefix | Status |
-|---|---|
-| `/api/auth` (`POST /login`, `POST /logout`, `GET /me`) | Implemented |
-| `/api/users` (`GET`, `POST`, `PATCH /{id}`) | Implemented |
-| `/api/projects`, `/api/tasks`, `/api/transcripts`, `/api/proposals`, `/api/reports` | Placeholder |
-| `GET /api/health` | Implemented |
-
-## Layout
+## Architecture
 
 ```
-backend/app/    FastAPI app (routers, models, schemas, security, seed)
-frontend/src/   React app (auth, pages, API client)
-docs/           Original product spec
-docker-compose.yml   MongoDB for local development
+React 19 + TypeScript (Vercel)
+        │  HTTPS + Bearer JWT
+        ▼
+FastAPI + Beanie (Render Free Docker) ──► Hybrid AI Extractor (LLM or Heuristic)
+        │
+        ▼
+MongoDB Atlas (Free M0)
 ```
+
+## Key Features
+
+- **AI Standup Extractor (`backend/app/agents/extractor.py`):** Parses `Speaker: update` meeting transcripts, matches utterances to tasks via code/title/assignee scoring, detects status & blockers, and supports optional external LLM endpoints with deterministic heuristic fallback.
+- **Human-in-the-Loop Proposal Queue:** Every extracted status/progress update requires human review (with editable status & progress overrides) before modifying board state.
+- **Interactive Kanban Board:** 4-column drag-and-drop board (`@dnd-kit/core`) with priority badges, blocker alerts, and progress tracking.
+- **Planned vs. Actual Analytics:** Real-time KPIs and Recharts bar charts comparing planned vs. actual task progress.
+- **ITSM Change Audit Log:** Immutable before/after state diff trail for every task update and AI proposal decision.
+- **Evaluation Benchmark (`backend/tests/test_extractor.py`):** Automated unit tests + F1 benchmark for standup extraction.
+
+## Quick Start (Docker Compose)
+
+```bash
+docker compose up --build
+```
+
+- Frontend: `http://localhost:5173` (default login: `admin@pm-tool.local` / `changeme`)
+- Backend API & Swagger Docs: `http://localhost:8000/docs`
+
+## Free Cloud Deployment (Vercel + Render + MongoDB Atlas)
+
+1. **MongoDB Atlas (Free M0):** Create a cluster and copy your connection string (`MONGODB_URI`).
+2. **Render (Free Docker Web Service):** Deploy from this repo using `render.yaml` (`./backend/Dockerfile`, health check `/api/health`). Set `MONGODB_URI` and `CORS_ORIGINS` (your Vercel URL).
+3. **Vercel (Hobby Free):** Import `frontend/` as a Vite project and set `VITE_API_URL` to your Render service URL.

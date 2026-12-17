@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { ApiError } from "../api/client";
@@ -12,6 +12,16 @@ export function LoginPage() {
   const [password, setPassword] = useState("changeme");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [slowWake, setSlowWake] = useState(false);
+
+  useEffect(() => {
+    if (!submitting) {
+      setSlowWake(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWake(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [submitting]);
 
   if (!loading && user) {
     return <Navigate to={from} replace />;
@@ -34,7 +44,7 @@ export function LoginPage() {
     <div className="page-center">
       <form className="card auth-card" onSubmit={onSubmit}>
         <h1>PM Tool</h1>
-        <p className="muted">Sign in to review transcript updates.</p>
+        <p className="muted">AI standup assistant &amp; human-in-the-loop release tracker.</p>
         <label>
           Email
           <input
@@ -56,6 +66,11 @@ export function LoginPage() {
           />
         </label>
         {error ? <p className="error">{error}</p> : null}
+        {slowWake ? (
+          <p className="muted" style={{ fontSize: "0.85rem" }}>
+            Waking up free-tier Render API (first request may take 30–50s)...
+          </p>
+        ) : null}
         <button type="submit" disabled={submitting}>
           {submitting ? "Signing in…" : "Sign in"}
         </button>

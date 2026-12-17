@@ -11,8 +11,11 @@ export function AppShell() {
         <strong>PM Tool</strong>
         <nav>
           <NavLink to="/" end>
-            Home
+            Overview
           </NavLink>
+          <NavLink to="/board">Kanban Board</NavLink>
+          <NavLink to="/transcripts">AI Standups</NavLink>
+          <NavLink to="/audit">Audit Log</NavLink>
           {hasRole("admin") ? <NavLink to="/users">Users</NavLink> : null}
         </nav>
         <div className="topbar-user">

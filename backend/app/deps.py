@@ -13,7 +13,6 @@ async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     access_token: Annotated[str | None, Cookie()] = None,
 ) -> User:
-    settings = get_settings()
     token = None
     if credentials and credentials.scheme.lower() == "bearer":
         token = credentials.credentials

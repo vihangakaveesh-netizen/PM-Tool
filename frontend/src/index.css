@@ -19,13 +19,22 @@ body {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   margin: 0 0 0.5rem;
+}
+
+h1,
+h2 {
   font-size: 1.35rem;
 }
 
+h3 {
+  font-size: 1.05rem;
+}
+
 p {
-  margin: 0 0 1rem;
+  margin: 0 0 0.85rem;
 }
 
 a {
@@ -35,7 +44,8 @@ a {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -44,7 +54,7 @@ button {
   border-radius: 8px;
   background: #1f6feb;
   color: #fff;
-  padding: 0.55rem 0.9rem;
+  padding: 0.5rem 0.9rem;
   cursor: pointer;
 }
 
@@ -59,6 +69,14 @@ button.ghost {
   border: 1px solid #d0d7de;
 }
 
+button.danger {
+  background: #cf222e;
+}
+
+button.success {
+  background: #1a7f37;
+}
+
 label {
   display: grid;
   gap: 0.3rem;
@@ -67,11 +85,13 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   border: 1px solid #d0d7de;
   border-radius: 8px;
   padding: 0.5rem 0.65rem;
   background: #fff;
+  width: 100%;
 }
 
 .muted {
@@ -106,6 +126,7 @@ select {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.25rem;
   padding: 0.85rem 1.25rem;
@@ -115,16 +136,19 @@ select {
 
 .topbar nav {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .topbar nav a {
-  padding: 0.2rem 0.4rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 6px;
 }
 
 .topbar nav a.active {
   background: #e7eef9;
+  color: #1f6feb;
+  font-weight: 600;
 }
 
 .topbar-user {
@@ -136,11 +160,98 @@ select {
 
 .content {
   padding: 1.25rem;
+  max-width: 1320px;
+  margin: 0 auto;
 }
 
 .stack {
   display: grid;
   gap: 1rem;
+}
+
+.row-between {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+}
+
+.kpi-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin: 0.25rem 0;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1rem;
+}
+
+.kanban-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.kanban-col {
+  background: #eef2f6;
+  border: 1px solid #d0d7de;
+  border-radius: 12px;
+  padding: 0.85rem;
+  min-height: 360px;
+}
+
+.kanban-card {
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.quote-box {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  background: #f6f8fa;
+  border-left: 3px solid #1f6feb;
+  font-size: 0.88rem;
+  border-radius: 4px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid #eaeef2;
+  vertical-align: top;
 }
 
 .user-list {
@@ -159,11 +270,28 @@ select {
 }
 
 .badge {
+  display: inline-block;
   text-transform: uppercase;
   font-size: 0.7rem;
   letter-spacing: 0.04em;
   background: #e7eef9;
   color: #1f6feb;
-  padding: 0.15rem 0.4rem;
+  padding: 0.15rem 0.5rem;
   border-radius: 999px;
+  font-weight: 600;
+}
+
+.badge.blocked {
+  background: #ffebe9;
+  color: #cf222e;
+}
+
+.badge.done {
+  background: #dafbe1;
+  color: #1a7f37;
+}
+
+.badge.in_progress {
+  background: #fff8c5;
+  color: #9a6700;
 }

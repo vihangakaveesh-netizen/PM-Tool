@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { apiFetch, ApiError } from "../api/client";
+import { apiFetch, ApiError, setStoredToken } from "../api/client";
 import type { User, UserRole } from "../types";
 import { AuthContext } from "./auth-context";
 
@@ -32,17 +32,24 @@ export function AuthProvider({ children }: Props) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    await apiFetch("/api/auth/login", {
+    const res = await apiFetch<{ access_token: string }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
+    if (res?.access_token) {
+      setStoredToken(res.access_token);
+    }
     const me = await apiFetch<User>("/api/auth/me");
     setUser(me);
   }, []);
 
   const logout = useCallback(async () => {
-    await apiFetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setStoredToken(null);
+      setUser(null);
+    }
   }, []);
 
   const hasRole = useCallback(
