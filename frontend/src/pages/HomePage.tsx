@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { apiFetch } from "../api/client";
+import { apiFetch, getStoredToken } from "../api/client";
 import type { OverviewReport, Project } from "../types";
 
 export function HomePage() {
@@ -32,6 +32,24 @@ export function HomePage() {
 
   const kpis = overviewQuery.data?.kpis;
 
+  async function handleExportCsv() {
+    const base = import.meta.env.VITE_API_URL ?? "";
+    const token = getStoredToken();
+    const qs = activeProject ? `?project_id=${activeProject.id}` : "";
+    const res = await fetch(`${base}/api/reports/export.csv${qs}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pm-tool-sprint-report.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="stack">
       <div className="card row-between">
@@ -41,7 +59,7 @@ export function HomePage() {
             {activeProject?.description || "Track sprint velocity, blockers, and human-reviewed AI standup proposals."}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
           <Link to="/transcripts">
             <button type="button">Process Standup</button>
           </Link>
@@ -50,6 +68,9 @@ export function HomePage() {
               Open Kanban
             </button>
           </Link>
+          <button type="button" className="ghost" onClick={() => void handleExportCsv()}>
+            Export CSV (Power BI)
+          </button>
         </div>
       </div>
 

@@ -1,4 +1,8 @@
+import csv
+import io
+
 from fastapi import APIRouter, Query
+from fastapi.responses import Response
 
 from app.deps import CurrentUser
 from app.models.audit_log import AuditLog
@@ -85,3 +89,38 @@ async def list_audit_logs(
         )
         for item in logs
     ]
+
+
+@router.get("/export.csv")
+async def export_csv(
+    _: CurrentUser,
+    project_id: str | None = Query(default=None),
+) -> Response:
+    task_filter: dict[str, object] = {"project_id": project_id} if project_id else {}
+    tasks = await Task.find(task_filter).sort(Task.created_at).to_list()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        ["code", "title", "assignee", "status", "priority", "planned_progress", "actual_progress", "variance", "blocker"]
+    )
+    for t in tasks:
+        writer.writerow(
+            [
+                t.code,
+                t.title,
+                t.assignee_name,
+                t.status.value,
+                t.priority.value,
+                t.planned_progress,
+                t.actual_progress,
+                t.actual_progress - t.planned_progress,
+                t.blocker or "",
+            ]
+        )
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="pm-tool-sprint-report.csv"'},
+    )
