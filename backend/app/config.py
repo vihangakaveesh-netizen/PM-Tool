@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     llm_api_url: str = ""
     llm_api_key: str = ""
     llm_model: str = "llama-3.1-8b-instant"
+    # Shared secret for POST /api/transcripts/webhook (X-Webhook-Secret header).
+    # Leave empty to accept webhook calls without a secret (local/demo only).
+    webhook_secret: str = ""
+    # Author recorded on transcripts/audit entries created via the webhook.
+    webhook_actor_email: str = "webhook@pm-tool.local"
 
     @property
     def cors_origin_list(self) -> list[str]:

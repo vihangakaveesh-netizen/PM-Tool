@@ -9,8 +9,9 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 
-import { apiFetch } from "../api/client";
+import { ApiError, apiFetch } from "../api/client";
 import type { Project, Task, TaskPriority, TaskStatus } from "../types";
 
 const COLUMNS: Array<{ key: TaskStatus; label: string }> = [
@@ -108,6 +109,7 @@ function KanbanColumn({
         <h3 style={{ margin: 0 }}>{label}</h3>
         <span className="badge">{tasks.length}</span>
       </div>
+      {tasks.length === 0 ? <div className="kanban-empty">Drop a task here</div> : null}
       {tasks.map((task) => (
         <TaskCard
           key={task.id}
@@ -115,6 +117,27 @@ function KanbanColumn({
           onStatusChange={onStatusChange}
           onProgressChange={onProgressChange}
         />
+      ))}
+    </div>
+  );
+}
+
+function BoardSkeleton() {
+  return (
+    <div className="kanban-grid" aria-busy="true" aria-label="Loading board">
+      {COLUMNS.map((col) => (
+        <div key={col.key} className="kanban-col">
+          <div className="row-between" style={{ marginBottom: "0.75rem" }}>
+            <h3 style={{ margin: 0 }}>{col.label}</h3>
+          </div>
+          {[0, 1].map((i) => (
+            <div key={i} className="kanban-card">
+              <div className="skeleton" style={{ width: "40%", height: "0.9rem" }} />
+              <div className="skeleton" style={{ width: "90%", height: "1rem" }} />
+              <div className="skeleton" style={{ width: "60%", height: "0.8rem" }} />
+            </div>
+          ))}
+        </div>
       ))}
     </div>
   );
@@ -191,6 +214,10 @@ export function BoardPage() {
   }
 
   const tasks = tasksQuery.data ?? [];
+  const isLoading = projectsQuery.isLoading || tasksQuery.isLoading;
+  const loadError = projectsQuery.error ?? tasksQuery.error;
+  const noProject = !projectsQuery.isLoading && !projectsQuery.isError && !activeProject;
+  const noTasks = !isLoading && !loadError && !!activeProject && tasks.length === 0;
 
   return (
     <div className="stack">
@@ -228,22 +255,70 @@ export function BoardPage() {
         </form>
       </div>
 
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <div className="kanban-grid">
-          {COLUMNS.map((col) => (
-            <KanbanColumn
-              key={col.key}
-              colKey={col.key}
-              label={col.label}
-              tasks={tasks.filter((t) => t.status === col.key)}
-              onStatusChange={(id, status) => updateMutation.mutate({ id, payload: { status } })}
-              onProgressChange={(id, actual_progress) =>
-                updateMutation.mutate({ id, payload: { actual_progress } })
-              }
-            />
-          ))}
+      {loadError ? (
+        <div className="card empty-state">
+          <h3>Could not load the board</h3>
+          <p className="error">
+            {loadError instanceof ApiError ? loadError.message : "The API did not respond."}
+          </p>
+          <p className="muted">The free-tier API may still be waking up (30–50s on first request).</p>
+          <button
+            type="button"
+            onClick={() => {
+              void projectsQuery.refetch();
+              void tasksQuery.refetch();
+            }}
+          >
+            Retry
+          </button>
         </div>
-      </DndContext>
+      ) : null}
+
+      {noProject ? (
+        <div className="card empty-state">
+          <h3>No project yet</h3>
+          <p className="muted">
+            The board shows tasks for your first project. Enable demo seeding (<code>SEED_DEMO_DATA=true</code>) or
+            create a project via the API to get started.
+          </p>
+          <Link to="/" className="cta-link">
+            Go to Overview
+          </Link>
+        </div>
+      ) : null}
+
+      {noTasks ? (
+        <div className="card empty-state">
+          <h3>No tasks on this board</h3>
+          <p className="muted">
+            Add your first task with the form above, or let AI propose updates from a standup transcript.
+          </p>
+          <Link to="/transcripts" className="cta-link">
+            Try AI Standups →
+          </Link>
+        </div>
+      ) : null}
+
+      {isLoading && !loadError ? <BoardSkeleton /> : null}
+
+      {!isLoading && !loadError && activeProject ? (
+        <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+          <div className="kanban-grid">
+            {COLUMNS.map((col) => (
+              <KanbanColumn
+                key={col.key}
+                colKey={col.key}
+                label={col.label}
+                tasks={tasks.filter((t) => t.status === col.key)}
+                onStatusChange={(id, status) => updateMutation.mutate({ id, payload: { status } })}
+                onProgressChange={(id, actual_progress) =>
+                  updateMutation.mutate({ id, payload: { actual_progress } })
+                }
+              />
+            ))}
+          </div>
+        </DndContext>
+      ) : null}
     </div>
   );
 }

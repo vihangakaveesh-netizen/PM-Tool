@@ -1,13 +1,17 @@
 import { FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiFetch } from "../api/client";
+import { ApiError, apiFetch } from "../api/client";
 import type { Project, Proposal, TaskStatus, TranscriptIngestResponse } from "../types";
 
-const SAMPLE_TRANSCRIPT = `Vihanga: Completed TEL-1 REST/SOAP billing gateway endpoint validation today, all Postman and SoapUI checks passed at 100%.
+const SAMPLE_TITLE = "Sprint 14 Release Standup";
+
+const SAMPLE_TRANSCRIPT = `Host: Morning all, quick round-robin for the Q1 telco release. Blockers first please.
+Vihanga: Completed TEL-1 REST/SOAP billing gateway endpoint validation today, all Postman and SoapUI checks passed at 100%.
 Kasun: TEL-3 Micro Focus Dimensions CM webhook bridge is blocked by firewall rule approval from Ops, currently at 40%.
 Amaya: Continuing work on TEL-4 Dockerize local QA environment, now at 75% after fixing the Angular container build.
-Vihanga: Started TEL-5 KTLO incident runbook for release handoff, 25% drafted.`;
+Vihanga: Started TEL-5 KTLO incident runbook for release handoff, 25% drafted.
+Host: Thanks everyone, I'll chase the Ops firewall ticket after this call.`;
 
 export function TranscriptsPage() {
   const queryClient = useQueryClient();
@@ -97,13 +101,21 @@ export function TranscriptsPage() {
           <button
             type="button"
             className="ghost"
-            onClick={() => setRawText(SAMPLE_TRANSCRIPT)}
+            onClick={() => {
+              setTitle(SAMPLE_TITLE);
+              setMeetingDate(new Date().toISOString().slice(0, 10));
+              setRawText(SAMPLE_TRANSCRIPT);
+            }}
           >
             Load Sample Standup
           </button>
         </div>
         <p className="muted">
           AI extracts task matches, status changes, and blockers into a human review queue before updating any board data.
+        </p>
+        <p className="muted" style={{ fontSize: "0.85rem" }}>
+          Try it: <strong>Load Sample Standup</strong> → <strong>Extract AI Proposals</strong> → approve or
+          reject each proposal on the right.
         </p>
         <form onSubmit={onSubmit}>
           <label>
@@ -127,6 +139,18 @@ export function TranscriptsPage() {
           {lastMode ? (
             <p className="muted" style={{ fontSize: "0.85rem" }}>
               Last extraction completed using <strong>{lastMode}</strong> mode.
+            </p>
+          ) : null}
+          {ingestMutation.isError ? (
+            <p className="error" style={{ fontSize: "0.85rem" }}>
+              {ingestMutation.error instanceof ApiError
+                ? ingestMutation.error.message
+                : "Extraction failed. Please try again."}
+            </p>
+          ) : null}
+          {!projectsQuery.isLoading && !activeProject ? (
+            <p className="muted" style={{ fontSize: "0.85rem" }}>
+              No project found. Enable demo seeding or create a project first.
             </p>
           ) : null}
           <button type="submit" disabled={!activeProject || ingestMutation.isPending}>

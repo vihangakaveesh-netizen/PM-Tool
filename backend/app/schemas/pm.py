@@ -69,6 +69,15 @@ class TranscriptCreate(BaseModel):
     raw_text: str = Field(min_length=10)
 
 
+class TranscriptWebhookPayload(BaseModel):
+    """Slack/Teams-style incoming standup message."""
+
+    project_id: str = Field(min_length=1, max_length=64)
+    source: str = Field(min_length=2, max_length=40, pattern=r"^[A-Za-z0-9 _.\-]+$")
+    text: str = Field(min_length=10, max_length=20000)
+    sender: str | None = Field(default=None, max_length=120)
+
+
 class ProposalPublic(BaseModel):
     id: str
     project_id: str

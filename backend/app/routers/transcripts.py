@@ -1,6 +1,11 @@
-from fastapi import APIRouter, HTTPException, Query, status
+import hmac
+from datetime import datetime, timezone
+from typing import Annotated
+
+from fastapi import APIRouter, Header, HTTPException, Query, status
 
 from app.agents.extractor import extract_standup_updates
+from app.config import get_settings
 from app.deps import CurrentUser
 from app.models.audit_log import AuditLog
 from app.models.project import Project
@@ -12,6 +17,7 @@ from app.schemas.pm import (
     TranscriptCreate,
     TranscriptIngestResponse,
     TranscriptPublic,
+    TranscriptWebhookPayload,
 )
 
 router = APIRouter()
@@ -53,25 +59,39 @@ def _proposal_public(p: Proposal) -> ProposalPublic:
     )
 
 
-@router.get("", response_model=list[TranscriptPublic])
-async def list_transcripts(
-    _: CurrentUser,
-    project_id: str | None = Query(default=None),
-) -> list[TranscriptPublic]:
-    filters: dict[str, object] = {}
-    if project_id:
-        filters["project_id"] = project_id
-    items = await Transcript.find(filters).sort(-Transcript.created_at).to_list()
-    return [_transcript_public(t) for t in items]
+def verify_webhook_secret(provided: str | None, configured: str) -> None:
+    """Reject the request unless the provided secret matches the configured one.
+
+    When no secret is configured the check is skipped (local/demo mode).
+    Uses a constant-time comparison to avoid timing leaks.
+    """
+    if not configured:
+        return
+    if not provided or not hmac.compare_digest(
+        provided.encode("utf-8"), configured.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing webhook secret",
+        )
 
 
-@router.post("", response_model=TranscriptIngestResponse, status_code=status.HTTP_201_CREATED)
-async def ingest_transcript(body: TranscriptCreate, user: CurrentUser) -> TranscriptIngestResponse:
-    project = await Project.get(body.project_id)
+async def _ingest_transcript(
+    *,
+    project_id: str,
+    title: str,
+    meeting_date: str,
+    raw_text: str,
+    actor_email: str,
+    actor_name: str,
+    audit_action: str,
+) -> TranscriptIngestResponse:
+    """Store a transcript, run the hybrid extractor and create pending proposals."""
+    project = await Project.get(project_id)
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 
-    tasks = await Task.find(Task.project_id == body.project_id).to_list()
+    tasks = await Task.find(Task.project_id == project_id).to_list()
     task_dicts = [
         {
             "id": str(t.id),
@@ -85,14 +105,14 @@ async def ingest_transcript(body: TranscriptCreate, user: CurrentUser) -> Transc
         for t in tasks
     ]
 
-    mode, extracted = extract_standup_updates(body.raw_text, task_dicts)
+    mode, extracted = extract_standup_updates(raw_text, task_dicts)
 
     transcript = Transcript(
-        project_id=body.project_id,
-        title=body.title.strip(),
-        meeting_date=body.meeting_date.strip(),
-        raw_text=body.raw_text.strip(),
-        uploaded_by=user.email,
+        project_id=project_id,
+        title=title.strip(),
+        meeting_date=meeting_date.strip(),
+        raw_text=raw_text.strip(),
+        uploaded_by=actor_email,
         extraction_mode=mode,
         proposal_count=len(extracted),
     )
@@ -101,7 +121,7 @@ async def ingest_transcript(body: TranscriptCreate, user: CurrentUser) -> Transc
     created_proposals: list[Proposal] = []
     for item in extracted:
         prop = Proposal(
-            project_id=body.project_id,
+            project_id=project_id,
             transcript_id=str(transcript.id),
             task_id=item.task_id,
             task_code=item.task_code,
@@ -118,10 +138,10 @@ async def ingest_transcript(body: TranscriptCreate, user: CurrentUser) -> Transc
         created_proposals.append(prop)
 
     await AuditLog(
-        project_id=body.project_id,
-        actor_email=user.email,
-        actor_name=user.full_name,
-        action="transcript.ingested",
+        project_id=project_id,
+        actor_email=actor_email,
+        actor_name=actor_name,
+        action=audit_action,
         target_type="transcript",
         target_id=str(transcript.id),
         summary=f"Extracted {len(created_proposals)} proposal(s) from '{transcript.title}' via {mode}",
@@ -132,4 +152,60 @@ async def ingest_transcript(body: TranscriptCreate, user: CurrentUser) -> Transc
     return TranscriptIngestResponse(
         transcript=_transcript_public(transcript),
         proposals=[_proposal_public(p) for p in created_proposals],
+    )
+
+
+@router.get("", response_model=list[TranscriptPublic])
+async def list_transcripts(
+    _: CurrentUser,
+    project_id: str | None = Query(default=None),
+) -> list[TranscriptPublic]:
+    filters: dict[str, object] = {}
+    if project_id:
+        filters["project_id"] = project_id
+    items = await Transcript.find(filters).sort(-Transcript.created_at).to_list()
+    return [_transcript_public(t) for t in items]
+
+
+@router.post("", response_model=TranscriptIngestResponse, status_code=status.HTTP_201_CREATED)
+async def ingest_transcript(body: TranscriptCreate, user: CurrentUser) -> TranscriptIngestResponse:
+    return await _ingest_transcript(
+        project_id=body.project_id,
+        title=body.title,
+        meeting_date=body.meeting_date,
+        raw_text=body.raw_text,
+        actor_email=user.email,
+        actor_name=user.full_name,
+        audit_action="transcript.ingested",
+    )
+
+
+@router.post(
+    "/webhook",
+    response_model=TranscriptIngestResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def ingest_transcript_webhook(
+    body: TranscriptWebhookPayload,
+    x_webhook_secret: Annotated[str | None, Header()] = None,
+) -> TranscriptIngestResponse:
+    """Incoming Slack/Teams-style standup webhook.
+
+    Proposals are created as pending and still require human approval.
+    """
+    settings = get_settings()
+    verify_webhook_secret(x_webhook_secret, settings.webhook_secret)
+
+    source = body.source.strip()
+    sender = (body.sender or "").strip()
+    actor_name = f"{sender} via {source}" if sender else f"{source} webhook"
+
+    return await _ingest_transcript(
+        project_id=body.project_id.strip(),
+        title=f"{source} standup webhook",
+        meeting_date=datetime.now(timezone.utc).date().isoformat(),
+        raw_text=body.text,
+        actor_email=settings.webhook_actor_email,
+        actor_name=actor_name[:160],
+        audit_action="transcript.webhook_ingested",
     )
